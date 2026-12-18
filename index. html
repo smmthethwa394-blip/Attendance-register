@@ -1,0 +1,690 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Staff Attendance Register</title>
+
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f2;
+    color: #17272e;
+    padding: 15px;
+}
+
+.container {
+    max-width: 650px;
+    margin: 20px auto;
+}
+
+.header {
+    background: #08734f;
+    color: white;
+    text-align: center;
+    padding: 25px 15px;
+    border-radius: 10px 10px 0 0;
+}
+
+.header h1 {
+    font-size: 23px;
+    margin-bottom: 8px;
+}
+
+.panel {
+    background: white;
+    padding: 22px;
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 3px 12px #00000010;
+}
+
+.date {
+    text-align: center;
+    color: #666;
+    margin-bottom: 25px;
+    line-height: 1.8;
+}
+
+h2 {
+    font-size: 18px;
+    margin-bottom: 15px;
+}
+
+.scan-button {
+    width: 100%;
+    padding: 19px 10px;
+    background: #08734f;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.scan-button:active {
+    background: #065b3e;
+}
+
+.camera-area {
+    display: none;
+    margin-top: 18px;
+    text-align: center;
+}
+
+video {
+    width: 100%;
+    max-height: 350px;
+    background: black;
+    border-radius: 8px;
+    object-fit: cover;
+}
+
+.camera-message {
+    font-size: 13px;
+    margin: 12px 0;
+    color: #555;
+}
+
+.stop-button {
+    background: #17272e;
+    color: white;
+    padding: 12px;
+    width: 100%;
+    border: none;
+    border-radius: 6px;
+    margin-top: 8px;
+    cursor: pointer;
+}
+
+.id-input {
+    width: 100%;
+    padding: 16px;
+    border: 2px solid #08734f;
+    border-radius: 7px;
+    font-size: 19px;
+    text-align: center;
+    margin-top: 18px;
+    letter-spacing: 2px;
+}
+
+.sign-button {
+    width: 100%;
+    padding: 16px;
+    margin-top: 12px;
+    background: #17272e;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.message {
+    text-align: center;
+    margin-top: 15px;
+    min-height: 20px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.success {
+    color: #08734f;
+}
+
+.error {
+    color: #c62828;
+}
+
+.summary {
+    background: #edf6f0;
+    border-left: 5px solid #08734f;
+    padding: 18px;
+    margin: 25px 0 18px;
+}
+
+.summary strong {
+    color: #08734f;
+    font-size: 26px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 450px;
+}
+
+th {
+    background: #17272e;
+    color: white;
+    padding: 12px;
+    text-align: left;
+    font-size: 12px;
+}
+
+td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    font-size: 13px;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.actions button {
+    padding: 12px;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+}
+
+.download {
+    background: #08734f;
+}
+
+.clear {
+    background: #17272e;
+}
+
+.footer {
+    text-align: center;
+    color: #888;
+    font-size: 12px;
+    margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>STAFF ATTENDANCE REGISTER</h1>
+        <p>Scan your ID card to sign attendance</p>
+    </div>
+
+    <div class="panel">
+
+        <div class="date">
+            <div id="date"></div>
+            <div id="time"></div>
+        </div>
+
+        <h2>Staff ID Card Scanner</h2>
+
+        <button class="scan-button" onclick="startCamera()">
+            SCAN ID CARD WITH CAMERA
+        </button>
+
+        <div class="camera-area" id="cameraArea">
+
+            <video id="video" autoplay muted playsinline></video>
+
+            <p class="camera-message" id="cameraMessage">
+                Position the barcode on the back of your ID card
+                inside the camera view.
+            </p>
+
+            <button class="stop-button" onclick="stopCamera()">
+                CLOSE CAMERA
+            </button>
+
+        </div>
+
+        <form id="attendanceForm">
+
+            <input
+                type="text"
+                id="idNumber"
+                class="id-input"
+                placeholder="ID number will appear here"
+                maxlength="13"
+                inputmode="numeric"
+                autocomplete="off"
+                required
+            >
+
+            <button type="submit" class="sign-button">
+                SIGN ATTENDANCE
+            </button>
+
+        </form>
+
+        <div id="message" class="message"></div>
+
+        <div class="summary">
+            <p>Staff Members Signed Today</p>
+            <strong id="total">0</strong>
+        </div>
+
+        <h2>Today's Attendance Records</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>NO.</th>
+                        <th>ID NUMBER</th>
+                        <th>DATE</th>
+                        <th>TIME</th>
+                    </tr>
+                </thead>
+
+                <tbody id="attendanceList"></tbody>
+            </table>
+        </div>
+
+        <div class="actions">
+            <button class="download" onclick="downloadRecords()">
+                DOWNLOAD RECORDS
+            </button>
+
+            <button class="clear" onclick="clearRecords()">
+                CLEAR RECORDS
+            </button>
+        </div>
+
+        <div class="footer">
+            Staff Attendance Management System
+        </div>
+
+    </div>
+</div>
+
+<script>
+
+let attendance = JSON.parse(
+    localStorage.getItem("staffAttendance") || "[]"
+);
+
+let codeReader = null;
+let cameraControls = null;
+let scanning = false;
+
+
+// DATE AND TIME
+
+function today() {
+    const d = new Date();
+
+    return d.getFullYear() + "-" +
+        String(d.getMonth() + 1).padStart(2, "0") + "-" +
+        String(d.getDate()).padStart(2, "0");
+}
+
+function updateClock() {
+    const now = new Date();
+
+    document.getElementById("date").textContent =
+        now.toLocaleDateString("en-ZA", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+
+    document.getElementById("time").textContent =
+        now.toLocaleTimeString("en-ZA");
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+
+
+// MESSAGE
+
+function showMessage(message, type) {
+    const box = document.getElementById("message");
+
+    box.textContent = message;
+    box.className = "message " + type;
+}
+
+
+// START CAMERA SCANNER
+
+async function startCamera() {
+
+    if (!window.ZXing) {
+        showMessage(
+            "Scanner library could not load. Check your internet connection.",
+            "error"
+        );
+        return;
+    }
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+
+        showMessage(
+            "Camera requires HTTPS or localhost. Open this page securely.",
+            "error"
+        );
+        return;
+    }
+
+    if (scanning) return;
+
+    const video = document.getElementById("video");
+
+    document.getElementById("cameraArea").style.display = "block";
+
+    document.getElementById("cameraMessage").textContent =
+        "Starting camera. Please allow camera permission.";
+
+    showMessage("", "");
+
+    try {
+
+        const hints = new Map();
+
+        hints.set(
+            ZXing.DecodeHintType.POSSIBLE_FORMATS,
+            [
+                ZXing.BarcodeFormat.PDF_417,
+                ZXing.BarcodeFormat.QR_CODE,
+                ZXing.BarcodeFormat.CODE_128
+            ]
+        );
+
+        hints.set(
+            ZXing.DecodeHintType.TRY_HARDER,
+            true
+        );
+
+        codeReader = new ZXing.BrowserMultiFormatReader(hints);
+
+        scanning = true;
+
+        cameraControls = await codeReader.decodeFromConstraints(
+            {
+                audio: false,
+                video: {
+                    facingMode: { ideal: "environment" },
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                }
+            },
+            video,
+            (result, error) => {
+
+                if (result && scanning) {
+
+                    const scannedText = result.getText();
+
+                    // Find a 13-digit ID number in the barcode
+                    const match = scannedText.match(/\d{13}/);
+
+                    if (match) {
+
+                        document.getElementById("idNumber").value =
+                            match[0];
+
+                        document.getElementById("cameraMessage")
+                            .textContent = "ID number successfully scanned.";
+
+                        showMessage(
+                            "ID number captured. Please sign your attendance.",
+                            "success"
+                        );
+
+                        stopCamera();
+
+                    } else {
+
+                        document.getElementById("cameraMessage")
+                            .textContent =
+                            "Barcode detected, but no 13-digit ID number was found. Try again.";
+
+                    }
+                }
+
+            }
+        );
+
+        document.getElementById("cameraMessage").textContent =
+            "Camera ready. Point it at the barcode on the back of your ID card.";
+
+    } catch (error) {
+
+        scanning = false;
+
+        document.getElementById("cameraArea").style.display = "none";
+
+        let errorText = "Unable to open camera. Please check camera permissions.";
+
+        if (error.name === "NotAllowedError") {
+            errorText = "Camera permission denied. Please allow camera access.";
+        } else if (error.name === "NotFoundError") {
+            errorText = "No camera was found on this device.";
+        } else if (error.name === "NotReadableError") {
+            errorText = "Camera is being used by another application.";
+        }
+
+        showMessage(errorText, "error");
+
+    }
+}
+
+
+// STOP CAMERA
+
+function stopCamera() {
+
+    scanning = false;
+
+    if (cameraControls) {
+        cameraControls.stop();
+        cameraControls = null;
+    }
+
+    if (codeReader) {
+        codeReader.reset();
+        codeReader = null;
+    }
+
+    const video = document.getElementById("video");
+
+    if (video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+    }
+
+    document.getElementById("cameraArea").style.display = "none";
+}
+
+
+// SIGN ATTENDANCE
+
+document.getElementById("attendanceForm")
+.addEventListener("submit", function(e) {
+
+    e.preventDefault();
+
+    const id = document.getElementById("idNumber").value.trim();
+
+    if (!/^\d{13}$/.test(id)) {
+
+        showMessage(
+            "Please scan or enter a valid 13-digit ID number.",
+            "error"
+        );
+
+        return;
+    }
+
+    const date = today();
+
+    const duplicate = attendance.some(record =>
+        record.id === id && record.date === date
+    );
+
+    if (duplicate) {
+
+        showMessage(
+            "This staff member has already signed today.",
+            "error"
+        );
+
+        return;
+    }
+
+    const now = new Date();
+
+    attendance.push({
+        id: id,
+        date: date,
+        time: now.toLocaleTimeString("en-ZA")
+    });
+
+    localStorage.setItem(
+        "staffAttendance",
+        JSON.stringify(attendance)
+    );
+
+    showMessage(
+        "Attendance successfully recorded!",
+        "success"
+    );
+
+    document.getElementById("idNumber").value = "";
+
+    displayAttendance();
+
+});
+
+
+// DISPLAY RECORDS
+
+function displayAttendance() {
+
+    const records = attendance.filter(
+        record => record.date === today()
+    );
+
+    const list = document.getElementById("attendanceList");
+
+    document.getElementById("total").textContent =
+        records.length;
+
+    list.innerHTML = "";
+
+    if (records.length === 0) {
+
+        list.innerHTML =
+            '<tr><td colspan="4" style="text-align:center;">No attendance records yet.</td></tr>';
+
+        return;
+    }
+
+    records.forEach((record, index) => {
+
+        const row = document.createElement("tr");
+
+        [index + 1, record.id, record.date, record.time]
+        .forEach(value => {
+
+            const cell = document.createElement("td");
+
+            cell.textContent = value;
+
+            row.appendChild(cell);
+
+        });
+
+        list.appendChild(row);
+
+    });
+
+}
+
+
+// DOWNLOAD RECORDS
+
+function downloadRecords() {
+
+    const records = attendance.filter(
+        record => record.date === today()
+    );
+
+    if (!records.length) {
+        alert("No attendance records available.");
+        return;
+    }
+
+    let csv = "No,ID Number,Date,Time\n";
+
+    records.forEach((record, index) => {
+
+        csv += `${index + 1},${record.id},${record.date},${record.time}\n`;
+
+    });
+
+    const blob = new Blob([csv], {
+        type: "text/csv;charset=utf-8;"
+    });
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "Attendance_" + today() + ".csv";
+
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
+
+
+// CLEAR RECORDS
+
+function clearRecords() {
+
+    const password = prompt("Enter administrator password:");
+
+    if (password !== "Admin123") {
+        alert("Incorrect password.");
+        return;
+    }
+
+    if (!confirm("Delete all attendance records?")) return;
+
+    attendance = [];
+
+    localStorage.removeItem("staffAttendance");
+
+    displayAttendance();
+
+    showMessage("Records cleared.", "success");
+}
+
+
+// INITIALIZE
+
+displayAttendance();
+
+</script>
+
+</body>
+</html>
